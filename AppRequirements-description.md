@@ -1,9 +1,7 @@
 In order for the user application to be able to define Application Requirements (aka functional requirements), that allow the user defining its preference in terms of orchestration of the resources where the function will be offloaded.
 
 In an example User application they are set in the following way:
-[example code](https://github.com/SovereignEdgeEU-COGNIT/device-runtime-py/blob/main/examples/minimal_offload_sync.py#L47)
-
-Which should match with the data model defined for that data structure: [data model](https://github.com/SovereignEdgeEU-COGNIT/device-runtime-py/blob/main/cognit/models/_cognit_frontend_client.py#L6)
+[example code](https://github.com/SovereignEdgeEU-COGNIT/device-runtime-c/blob/master/examples/minimal-offload-sync-example.c#L179)
 
 Being the meaning of each field:
 
