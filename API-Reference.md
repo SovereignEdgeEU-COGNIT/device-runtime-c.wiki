@@ -1,835 +1,553 @@
-# <a name="cognit_config"></a>cognit_config.h
+## cf_parser
+**Files:** `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
 
-## Overview
-Main SDK configuration and device registration.
+### Types (struct/typedef)
+- Uses `scheduling_t`, `ecf_response_t` (declared in `cognit_frontend_cli.h`) and `faas_t` (from `pb_parser.h`).
 
-## Data Structures
-### `cognit_config_t`
-| Field                       | Type   | Range/Units | Description                      |
-|----------------------------|--------|-------------|----------------------------------|
-| `cognit_frontend_endpoint` | `char*`| URL         | Cognit Frontend endpoint         |
-| `cognit_frontend_usr`      | `char*`|             | Username for authentication      |
-| `cognit_frontend_pwd`      | `char*`|             | Password for authentication      |
+### Enums
+- None exported.
 
-**Notes**
-- All fields must be defined before initializing the runtime.
-- Strings must remain valid for the lifetime of the runtime.
+### Macros / Constants
+- `JSON_ERR_CODE_OK` — 0 — success
+- `JSON_ERR_CODE_INVALID_JSON` — -1 — invalid JSON or error building JSON
 
----
-
-
-# Overview
-Main SDK configuration and device registration.
-
-
-# Data Structures
-## `cognit_config_t`
-| Field                       | Type   | Range/Units | Description                      |
-|----------------------------|--------|-------------|----------------------------------|
-| `cognit_frontend_endpoint` | `char*`| URL         | Cognit Frontend endpoint         |
-| `cognit_frontend_usr`      | `char*`|             | Username for authentication      |
-| `cognit_frontend_pwd`      | `char*`|             | Password for authentication      |
-
-**Notes**
-- All fields must be defined before initializing the runtime.
-- Strings must remain valid for the lifetime of the runtime.
-
----
-
-
-# `cognit_config_t`
-| Field                       | Type   | Range/Units | Description                      |
-|----------------------------|--------|-------------|----------------------------------|
-| `cognit_frontend_endpoint` | `char*`| URL         | Cognit Frontend endpoint         |
-| `cognit_frontend_usr`      | `char*`|             | Username for authentication      |
-| `cognit_frontend_pwd`      | `char*`|             | Password for authentication      |
-
-**Notes**
-- All fields must be defined before initializing the runtime.
-- Strings must remain valid for the lifetime of the runtime.
-
----
-
-
-# <a name="device_runtime"></a>device_runtime.h
-
-## Overview
-Entry point for device lifecycle and function offloading.
-
-## Public API
+### Functions
 ```c
-/** Initializes the device runtime. */
-e_status_code_t device_runtime_init(device_runtime_t* pt_dr,
-                                    cognit_config_t    t_config,
-                                    scheduling_t       t_reqs,
-                                    faas_t*            pt_faas);
+void cfparser_parse_str_response_as_token(char* token, uint8_t* ui8_payload)
 ```
+Parameters: `token (char*)` — output buffer for token; `ui8_payload (uint8_t*)` — raw payload (string)
 
-| Param     | Type                | Units/Size | Constraints             |
-|-----------|---------------------|------------|-------------------------|
-| `pt_dr`   | `device_runtime_t*` |            | Output; not NULL        |
-| `t_config`| `cognit_config_t`   |            | Must be valid           |
-| `t_reqs`  | `scheduling_t`      |            | Must be valid           |
-| `pt_faas` | `faas_t*`           |            | Output; not NULL        |
+Return: `void`
 
-**Return**
-- `E_ST_CODE_SUCCESS`/`E_ST_CODE_ERROR`.
+Errors: none (caller must ensure output buffer capacity)
 
-**Thread-safety**: not thread-safe.
+Effects: writes extracted token into `token`
 
-**Ownership**: the caller allocates `device_runtime_t` and `faas_t`.
-
----
+References: `cognit/include/cf_parser.h`
 
 ```c
-/** Executes a synchronous invocation to the ECF. */
-e_status_code_t device_runtime_call(device_runtime_t* pt_dr,
-                                    faas_t*           pt_faas,
-                                    scheduling_t      t_reqs,
-                                    void**            exec_response);
+int8_t cfparser_parse_requirements_as_str_json(scheduling_t* t_app_requirements, uint8_t* ui8_payload_buff, size_t* payload_len)
 ```
+Parameters: `t_app_requirements (scheduling_t*)` — requirements struct; `ui8_payload_buff (uint8_t*)` — out buffer for JSON string; `payload_len (size_t*)` — out length
 
-| Param           | Type                 | Description                          |
-|-----------------|----------------------|--------------------------------------|
-| `pt_dr`         | `device_runtime_t*`  | Initialized runtime                  |
-| `pt_faas`       | `faas_t*`            | Function parameters                  |
-| `t_reqs`        | `scheduling_t`       | Requirements for this call           |
-| `exec_response` | `void**`             | OUT: buffer with result              |
+Return: `int8_t` — 0 (JSON_ERR_CODE_OK) on success, -1 (JSON_ERR_CODE_INVALID_JSON) on error
 
-**Ownership**: the caller must free `*exec_response`.
+Errors: returns `JSON_ERR_CODE_INVALID_JSON` for missing required fields or memory errors
 
-**Timeout/Retry**: controlled by `http_config_t`; no automatic retries.
+Effects: uses `cJSON` to build JSON and writes into `ui8_payload_buff`
+
+References: `cognit/include/cf_parser.h` and implementation in `cognit/src/cf_parser.c`
+
+```c
+int8_t cfparser_parse_json_str_as_ecf_address(const char* json_str, ecf_response_t* pt_ecf_res)
+```
+Parameters: `json_str (const char*)` — JSON response string; `pt_ecf_res (ecf_response_t*)` — output structure
+
+Return: `int8_t` — 0 on success, -1 on error
+
+Errors: returns `JSON_ERR_CODE_INVALID_JSON` if expected fields are missing or wrong type
+
+References: `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
+
+```c
+int8_t faasparser_parse_fc_as_str_json(faas_t* pt_faas, uint8_t* ui8_payload_buff, size_t* payload_len)
+```
+Parameters: `pt_faas (faas_t*)` — FaaS params; `ui8_payload_buff (uint8_t*)` — out JSON payload; `payload_len (size_t*)` — out length
+
+Return: `int8_t` — 0 on success, -1 on error
+
+Errors: returns `JSON_ERR_CODE_INVALID_JSON` on serialization/base64/hash failure
+
+Effects: serializes FaaS protobuf with `pb_parser`, base64-encodes using `cognit_encoding`, and computes SHA-256 hash using `cognit_encoding`.
+
+References: `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
 
 ---
 
+## cognit_frontend_cli
+**Files:** `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
 
-# Overview
-Entry point for device lifecycle and function offloading.
+### Types (struct/typedef)
+- `geolocation_t`
+  - Fields: `latitude: float`, `longitude: float`
 
+- `scheduling_t`
+  - Fields: `device_id: char *` — device identifier
+    `flavour: char[NAME_MAX_LEN]` — flavour string
+    `max_latency: int` — maximum acceptable latency
+    `max_function_execution_time: float` — max function exec time
+    `min_renewable: int` — minimal renewable usage
+    `geolocation: geolocation_t`
+    `provider: char *`
+    `confidential_computing: bool`
 
-# Public API
+- `ecf_response_t` (`SEdgeClusterFrontendResponse`)
+  - Fields: `id: int`, `name: char[NAME_MAX_LEN]`, `hosts, datastores, vnets: int[]`, `template: char[MAX_URL_LENGTH]`
+
+- `cognit_frontend_cli_t`
+  - Fields: `m_t_config: cognit_config_t*`, `ecf_resp: ecf_response_t`, `has_connection: bool`
+
+### Enums
+- None exported.
+
+### Macros / Constants
+- `CF_AUTH_ENDPOINT`, `CF_REQ_ENDPOINT`, `CF_ECF_ADDRESS_ENDPOINT`, `FUNC_UPLOAD_ENDPOINT` — endpoint path constants
+- `MAX_TOKEN_LENGTH`, `MAX_URL_LENGTH`, `NAME_MAX_LEN`, etc.
+
+### Functions
 ```c
-/** Initializes the device runtime. */
-e_status_code_t device_runtime_init(device_runtime_t* pt_dr,
-                                    cognit_config_t    t_config,
-                                    scheduling_t       t_reqs,
-                                    faas_t*            pt_faas);
+int cognit_frontend_cli_init(cognit_frontend_cli_t* t_cognit_frontend_cli, cognit_config_t* pt_cognit_config)
 ```
+Parameters: `t_cognit_frontend_cli (cognit_frontend_cli_t*)` — client to initialize; `pt_cognit_config (cognit_config_t*)` — config
 
-| Param     | Type                | Units/Size | Constraints             |
-|-----------|---------------------|------------|-------------------------|
-| `pt_dr`   | `device_runtime_t*` |            | Output; not NULL        |
-| `t_config`| `cognit_config_t`   |            | Must be valid           |
-| `t_reqs`  | `scheduling_t`      |            | Must be valid           |
-| `pt_faas` | `faas_t*`           |            | Output; not NULL        |
+Return: `int` — 0 on success, -1 on error
 
-**Return**
-- `E_ST_CODE_SUCCESS`/`E_ST_CODE_ERROR`.
+Errors: returns -1 on invalid config or failure to initialize
 
-**Thread-safety**: not thread-safe.
+Effects: stores configuration and prepares client
 
-**Ownership**: the caller allocates `device_runtime_t` and `faas_t`.
+References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+
+```c
+int cognit_frontend_cli_authenticate(cognit_frontend_cli_t* t_cognit_frontend_cli, char* token)
+```
+Parameters: `t_cognit_frontend_cli (cognit_frontend_cli_t*)`, `token (char*)` — output token buffer
+
+Return: `int` — 0 on success, -1 on error
+
+Effects: contacts Cognit frontend to obtain biscuit token (via `cognit_http_send`)
+
+References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+
+```c
+int cognit_frontend_cli_update_requirements(cognit_frontend_cli_t* pt_cognit_frontend_cli, char* biscuit_token, scheduling_t t_app_reqs, int* pt_app_req_id)
+```
+Parameters: client, `biscuit_token (char*)`, `t_app_reqs (scheduling_t)`, `pt_app_req_id (int*)`
+
+Return: `int` — 0 on success, -1 on error
+
+Effects: builds JSON (via `cf_parser`) and sends to Cognit frontend
+
+References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+
+```c
+int cognit_frontend_cli_get_ecf_address(cognit_frontend_cli_t* pt_cognit_frontend_cli, char* biscuit_token, int app_req_id)
+```
+Parameters: client, `biscuit_token (char*)`, `app_req_id (int)`
+
+Return: `int` — 0 on success, -1 on error
+
+Effects: retrieves ECF address and fills `ecf_response_t`
+
+References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+
+```c
+int cfc_cli_upload_function_to_daas(cognit_frontend_cli_t* pt_cfc_cli, char* biscuit_token, faas_t* pt_faas)
+```
+Parameters: client, `biscuit_token`, `pt_faas`
+
+Return: `int` — 0 on success, -1 on error
+
+Effects: uploads function package to DaaS via HTTP
+
+References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+
+```c
+void cfc_set_has_connection(cognit_frontend_cli_t* pt_cognit_frontend_cli, bool value)
+```
+Parameters: client, `value (bool)`
+
+Return: `void`
+
+Effects: sets client connectivity flag
+
+References: `cognit/include/cognit_frontend_cli.h`
+
+```c
+bool cfc_get_has_connection(cognit_frontend_cli_t* pt_cognit_frontend_cli)
+```
+Parameters: client
+
+Return: `bool` — connection flag
+
+References: `cognit/include/cognit_frontend_cli.h`
 
 ---
 
+## cognit_encoding
+**Files:** `cognit/include/cognit_encoding.h`, `cognit/src/cognit_encoding.c`
+
+### Types
+- None exported.
+
+### Macros / Constants
+- None exported.
+
+### Functions
 ```c
-/** Executes a synchronous invocation to the ECF. */
-e_status_code_t device_runtime_call(device_runtime_t* pt_dr,
-                                    faas_t*           pt_faas,
-                                    scheduling_t      t_reqs,
-                                    void**            exec_response);
+int cognit_base64_encode(unsigned char str_b64_buff[], size_t buff_len, size_t *base64_len, char str[], int str_len)
 ```
+Parameters: `str_b64_buff` — output buffer; `buff_len` — buffer capacity; `base64_len` — out length; `str` — input bytes; `str_len` — input length
 
-| Param           | Type                 | Description                          |
-|-----------------|----------------------|--------------------------------------|
-| `pt_dr`         | `device_runtime_t*`  | Initialized runtime                  |
-| `pt_faas`       | `faas_t*`            | Function parameters                  |
-| `t_reqs`        | `scheduling_t`       | Requirements for this call           |
-| `exec_response` | `void**`             | OUT: buffer with result              |
+Return: `int` — 0 on success, non-zero on error
 
-**Ownership**: the caller must free `*exec_response`.
+Errors: delegates to platform callback; non-zero indicates encode error
 
-**Timeout/Retry**: controlled by `http_config_t`; no automatic retries.
+Effects: writes base64 output to `str_b64_buff`
+
+References: `cognit/include/cognit_encoding.h`, `cognit/src/cognit_encoding.c`
+
+```c
+int cognit_base64_decode(unsigned char decoded_buff[], size_t buff_size, size_t* decoded_len, const unsigned char* str, size_t str_len)
+```
+Parameters: output buffer, buffer size, out length, input base64 string and length
+
+Return: `int` — 0 on success, non-zero on error
+
+References: `cognit/include/cognit_encoding.h`
+
+```c
+int cognit_hash(const unsigned char* str, size_t str_len, unsigned char hash[])
+```
+Parameters: input bytes, input length, output hash buffer
+
+Return: `int` — 0 on success, non-zero on error
+
+Notes: Implementation delegates to an external hash callback (platform-provided)
+
+References: `cognit/include/cognit_encoding.h`
 
 ---
 
+## cognit_http
+**Files:** `cognit/include/cognit_http.h`, `cognit/src/cognit_http.c`
 
-# <a name="device_runtime_state_machine"></a>device_runtime_state_machine.h / .c
+### Types (struct/typedef)
+- `http_response_t`
+  - Fields: `ui8_response_data_buffer: uint8_t[MAX_HTTP_RESPONSE_SIZE]`, `size: size_t`, `l_http_code: long`
 
-## Overview
-State Machine (SM) that governs runtime lifecycle: authentication, requirements upload, obtaining Edge Cluster Frontend (ECF) address, and READY state to execute functions.
+- `http_config_t`
+  - Fields: `t_http_response: http_response_t`, `c_url: const char*`, `c_method: const char*`, `ui32_timeout_ms: uint32_t`, `c_username: const char*`, `c_password: const char*`, `c_token: const char*`, `binary: bool`
 
-## Constants
+- `send_http_req_cb_t` — callback type: `int (*)(const char*, size_t, http_config_t*)`
+
+### Macros / Constants
+- `STR_PROTOCOL` — "https"
+- `HTTP_METHOD_GET`, `HTTP_METHOD_POST`, etc.
+- `MAX_HTTP_RESPONSE_SIZE`, `MAX_HTTP_TRANSMISSION_SIZE`
+
+### Functions
 ```c
-#define MAX_REQ_UPLOAD_ATTEMPTS  3
-#define MAX_GET_ADDRESS_ATTEMPTS 3
+int8_t cognit_http_send(const char* c_buffer, size_t size, http_config_t* config)
 ```
+Parameters: `c_buffer (const char*)` — payload; `size (size_t)` — length; `config (http_config_t*)` — request configuration and response container
 
-## Types
-```c
-typedef enum { INIT, SEND_INIT_REQUEST, GET_ECF_ADDRESS, READY } State_t;
+Return: `int8_t` — 0 on success, -1 on failure
 
-typedef enum {
-  ADDRESS_OBTAINED, TOKEN_NOT_VALID_ADDRESS, RETRY_GET_ADDRESS, LIMIT_GET_ADDRESS,
-  ADDRESS_UPDATE_REQUIREMENTS, SUCCESS_AUTH, REPEAT_AUTH, RESULT_GIVEN,
-  TOKEN_NOT_VALID_READY, TOKEN_NOT_VALID_READY_2, READY_UPDATE_REQUIREMENTS,
-  REQUIREMENTS_UP, TOKEN_NOT_VALID_REQUIREMENTS, RETRY_REQUIREMENTS_UPLOAD,
-  LIMIT_REQUIREMENTS_UPLOAD, SEND_INIT_UPDATE_REQUIREMENTS
-} Event_t;
-```
+Errors: returns non-zero for transport/HTTP errors
 
-## Structure `device_runtime_sm_t`
-... (as before) ...
+Effects: fills `config->t_http_response` with response data
 
-## Guards and actions (actual functions)
-```c
-// Guards
-bool address_obtained_condition(device_runtime_sm_t* sm);
-bool token_not_valid_address_condition(device_runtime_sm_t* sm);
-bool retry_get_address_condition(device_runtime_sm_t* sm);
-bool limit_get_address_condition(device_runtime_sm_t* sm);
-bool address_update_requirements_condition(device_runtime_sm_t* sm);
-// ... READY_* and REQUIREMENTS_* conditions ...
+Notes: Actual transport is delegated to a platform callback (`my_http_send_req_cb`) implemented by the integrator
 
-// Actions
-void init_action(device_runtime_sm_t* sm);
-void send_init_request_action(device_runtime_sm_t* sm);
-void get_ecf_address_action(device_runtime_sm_t* sm);
-void ready_action(device_runtime_sm_t* sm);
-```
-
-## Transitions (extended table)
-| From               | Event                          | Guard/Condition (summary)                 | To                 | Main action                          |
-|--------------------|--------------------------------|-------------------------------------------|--------------------|--------------------------------------|
-| `GET_ECF_ADDRESS`  | `ADDRESS_OBTAINED`             | ECF and CFC connected; no req changes     | `READY`            | `get_ecf_address_action` ➜ `READY`   |
-| `GET_ECF_ADDRESS`  | `TOKEN_NOT_VALID_ADDRESS`      | CFC disconnected                          | `INIT`             | Reauth                               |
-| `GET_ECF_ADDRESS`  | `RETRY_GET_ADDRESS`            | ECF not connected and limit not reached   | `GET_ECF_ADDRESS`  | Retry `+1`                           |
-| `GET_ECF_ADDRESS`  | `LIMIT_GET_ADDRESS`            | `MAX_GET_ADDRESS_ATTEMPTS` exceeded       | `INIT`             | Reset SM                             |
-| `GET_ECF_ADDRESS`  | `ADDRESS_UPDATE_REQUIREMENTS`  | Req changed and CFC connected             | `SEND_INIT_REQUEST`| Upload updated reqs                  |
-| `INIT`             | `SUCCESS_AUTH`                 | Non-empty token                           | `SEND_INIT_REQUEST`| `init_action` (auth OK)              |
-| `INIT`             | `REPEAT_AUTH`                  | Empty token                               | `INIT`             | Reauth                               |
-| `READY`            | `RESULT_GIVEN`                 | CFC/ECF connected; no changes             | `READY`            | N/A (no-op)                          |
-| `READY`            | `TOKEN_NOT_VALID_READY`        | CFC disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `TOKEN_NOT_VALID_READY_2`      | ECF disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `READY_UPDATE_REQUIREMENTS`    | Req changed and CFC/ECF connected         | `SEND_INIT_REQUEST`| Upload reqs                          |
-| `SEND_INIT_REQUEST`| `REQUIREMENTS_UP`              | Reqs uploaded; CFC connected; no changes  | `GET_ECF_ADDRESS`  | Request ECF address                  |
-| `SEND_INIT_REQUEST`| `TOKEN_NOT_VALID_REQUIREMENTS` | CFC disconnected                          | `INIT`             | Reauth                               |
-| `SEND_INIT_REQUEST`| `RETRY_REQUIREMENTS_UPLOAD`    | Req changed; not uploaded; limit not hit  | `SEND_INIT_REQUEST`| Retry upload                         |
-| `SEND_INIT_REQUEST`| `LIMIT_REQUIREMENTS_UPLOAD`    | Attempt limit reached                      | `INIT`             | Reset SM + clear reqs                |
-| `SEND_INIT_REQUEST`| `SEND_INIT_UPDATE_REQUIREMENTS`| Req changed; CFC connected                | `SEND_INIT_REQUEST`| Immediate upload                      |
-
-## Requirements-update flow
-`dr_sm_update_requirements()` marks changes, triggers the appropriate transition according to state (`READY_UPDATE_REQUIREMENTS`, `ADDRESS_UPDATE_REQUIREMENTS`, etc.), and iterates retries until success or `MAX_REQ_UPLOAD_ATTEMPTS` is reached, in which case it clears `scheduling_t` and resets the SM.
-
-## Function offloading
-`dr_sm_offload_function()` runs if the state is `READY`. If not, it triggers the necessary transitions and retries. Synchronous execution performs: (1) upload to DaaS (obtains `fc_id`), (2) `ecf_cli_faas_exec_sync()` and returns `exec_resp--------------------------------------|------------------------------|--------------------------------------------------|
-| `current_state`                         | `State_t`                    | Current state                                   |
-| `m_t_config`                            | `cognit_config_t`            | Configuration                                   |
-| `cfc`                                   | `cognit_frontend_cli_t`      | Cognit Frontend client                          |
-| `ecf`                                   | `edge_cluster_frontend_cli_t`| Edge Cluster Frontend client                    |
-| `biscuit_token`                         | `char[MAX_TOKEN_LENGTH]`     | Session token                                   |
-| `app_req_id`                            | `int`                        | Requirements ID on server                       |
-| `m_t_requirements`                      | `scheduling_t`               | Current requirements                            |
-| `up_req_counter`, `get_address_counter` | `int`                        | Retry counters                                  |
-| `requirements_changed`                  | `bool`                       | Marks if there are pending req changes          |
-| `requirements_uploaded`                 | `bool`                       | Marks if requirements already uploaded          |
-| `has_*_limit_reached`                   | `int`                        | Flags for limit reached                         |
-
-## Public API
-```c
-int  dr_state_machine_init(device_runtime_sm_t* pt_dr_sm,
-                           cognit_config_t      t_config,
-                           faas_t*              pt_faas);
-
-int  dr_state_machine_execute_transition(device_runtime_sm_t* pt_dr_sm,
-                                         Event_t             event);
-
-void dr_sm_offload_function(device_runtime_sm_t* pt_dr_sm,
-                            faas_t*              pt_faas,
-                            void**               pt_exec_response);
-
-e_status_code_t dr_sm_update_requirements(device_runtime_sm_t* pt_dr_sm,
-                                          scheduling_t         t_reqs);
-```
-
-## Transitions (table)
-| From               | Event                          | Guard/Condition (summary)                 | To                 | Main action                          |
-|--------------------|--------------------------------|-------------------------------------------|--------------------|--------------------------------------|
-| `GET_ECF_ADDRESS`  | `ADDRESS_OBTAINED`             | ECF and CFC connected; no req changes     | `READY`            | `get_ecf_address_action` ➜ `READY`   |
-| `GET_ECF_ADDRESS`  | `TOKEN_NOT_VALID_ADDRESS`      | CFC disconnected                          | `INIT`             | Reauth                               |
-| `GET_ECF_ADDRESS`  | `RETRY_GET_ADDRESS`            | ECF not connected and limit not reached   | `GET_ECF_ADDRESS`  | Retry `+1`                           |
-| `GET_ECF_ADDRESS`  | `LIMIT_GET_ADDRESS`            | `MAX_GET_ADDRESS_ATTEMPTS` exceeded       | `INIT`             | Reset SM                             |
-| `GET_ECF_ADDRESS`  | `ADDRESS_UPDATE_REQUIREMENTS`  | Req changed and CFC connected             | `SEND_INIT_REQUEST`| Upload updated reqs                  |
-| `INIT`             | `SUCCESS_AUTH`                 | Non-empty token                           | `SEND_INIT_REQUEST`| `init_action` (auth OK)              |
-| `INIT`             | `REPEAT_AUTH`                  | Empty token                               | `INIT`             | Reauth                               |
-| `READY`            | `RESULT_GIVEN`                 | CFC/ECF connected; no changes             | `READY`            | N/A (no-op)                          |
-| `READY`            | `TOKEN_NOT_VALID_READY`        | CFC disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `TOKEN_NOT_VALID_READY_2`      | ECF disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `READY_UPDATE_REQUIREMENTS`    | Req changed and CFC/ECF connected         | `SEND_INIT_REQUEST`| Upload reqs                          |
-| `SEND_INIT_REQUEST`| `REQUIREMENTS_UP`              | Reqs uploaded; CFC connected; no changes  | `GET_ECF_ADDRESS`  | Request ECF address                  |
-| `SEND_INIT_REQUEST`| `TOKEN_NOT_VALID_REQUIREMENTS` | CFC disconnected                          | `INIT`             | Reauth                               |
-| `SEND_INIT_REQUEST`| `RETRY_REQUIREMENTS_UPLOAD`    | Req changed; not uploaded; limit not hit  | `SEND_INIT_REQUEST`| Retry upload                         |
-| `SEND_INIT_REQUEST`| `LIMIT_REQUIREMENTS_UPLOAD`    | Attempt limit reached                      | `INIT`             | Reset SM + clear reqs                |
-| `SEND_INIT_REQUEST`| `SEND_INIT_UPDATE_REQUIREMENTS`| Req changed; CFC connected                | `SEND_INIT_REQUEST`| Immediate upload                      |
-
-> **Guard notes**: see `*_condition()` functions in `device_runtime_state_machine.c` for the exact logic of each guard.
-
-## Actions by state
-- **`init_action`**: initializes CFC, obtains token (`authenticate`), and resets counters.
-- **`send_init_request_action`**: uploads requirements to CFC; updates `requirements_uploaded` and `app_req_id`.
-- **`get_ecf_address_action`**: requests ECF address from CFC; on success initializes ECF (`ecf_cli_init`).
-- **`ready_action`**: enters READY and resets address counter.
-
-## Requirements-update flow
-`dr_sm_update_requirements()` marks changes, triggers the appropriate transition according to state (`READY_UPDATE_REQUIREMENTS`, `ADDRESS_UPDATE_REQUIREMENTS`, etc.), and iterates retries until success or `MAX_REQ_UPLOAD_ATTEMPTS` is reached, in which case it clears `scheduling_t` and resets the SM.
-
-## Function offloading
-`dr_sm_offload_function()` runs if the state is `READY`. If not, it triggers the necessary transitions and retries. Synchronous execution performs: (1) function upload to DaaS (obtains `fc_id`), (2) `ecf_cli_faas_exec_sync()` and returns `exec_response`.
+References: `cognit/include/cognit_http.h`, `cognit/src/cognit_http.c`
 
 ---
 
+## device_runtime
+**Files:** `cognit/include/device_runtime.h`, `cognit/src/device_runtime.c`
 
-# Overview
-State Machine (SM) that governs runtime lifecycle: authentication, requirements upload, obtaining Edge Cluster Frontend (ECF) address, and READY state to execute functions.
+### Types (struct/typedef)
+- `device_runtime_t`
+  - Fields: `m_t_config: cognit_config_t` — runtime configuration
+    `m_t_device_runtime_sm: device_runtime_sm_t` — internal state machine
 
+### Enums
+- `e_status_code_t`
+  - `E_ST_CODE_SUCCESS = 0` — success
+  - `E_ST_CODE_ERROR = -1` — generic error
 
-# Constants
+### Macros / Constants
+- `FAAS_MAX_SEND_PAYLOD_SIZE` — 16384 (16KB)
+
+### Functions
 ```c
-#define MAX_REQ_UPLOAD_ATTEMPTS  3
-#define MAX_GET_ADDRESS_ATTEMPTS 3
+e_status_code_t device_runtime_init(device_runtime_t* pt_dr, cognit_config_t t_config, scheduling_t t_reqs, faas_t* pt_faas)
 ```
+Parameters: `pt_dr (device_runtime_t*)` — runtime instance; `t_config (cognit_config_t)` — configuration; `t_reqs (scheduling_t)` — initial app requirements; `pt_faas (faas_t*)` — FaaS helper
 
+Return: `e_status_code_t` — success or error (function returns the result from `dr_state_machine_init`)
 
-# Types
+Errors: returns `E_ST_CODE_ERROR` if `pt_dr` is NULL
+
+Effects: zeroes the runtime struct, stores config, initializes the state machine (`dr_state_machine_init`), and uploads requirements (`dr_sm_update_requirements`)
+
+References: declaration `cognit/include/device_runtime.h`, implementation `cognit/src/device_runtime.c`
+
 ```c
-typedef enum { INIT, SEND_INIT_REQUEST, GET_ECF_ADDRESS, READY } State_t;
-
-typedef enum {
-  ADDRESS_OBTAINED, TOKEN_NOT_VALID_ADDRESS, RETRY_GET_ADDRESS, LIMIT_GET_ADDRESS,
-  ADDRESS_UPDATE_REQUIREMENTS, SUCCESS_AUTH, REPEAT_AUTH, RESULT_GIVEN,
-  TOKEN_NOT_VALID_READY, TOKEN_NOT_VALID_READY_2, READY_UPDATE_REQUIREMENTS,
-  REQUIREMENTS_UP, TOKEN_NOT_VALID_REQUIREMENTS, RETRY_REQUIREMENTS_UPLOAD,
-  LIMIT_REQUIREMENTS_UPLOAD, SEND_INIT_UPDATE_REQUIREMENTS
-} Event_t;
+e_status_code_t device_runtime_call(device_runtime_t* pt_dr, faas_t* pt_faas, scheduling_t t_new_reqs, void** pt_exec_response)
 ```
+Parameters: `pt_dr (device_runtime_t*)` — runtime; `pt_faas (faas_t*)` — FaaS params; `t_new_reqs (scheduling_t)` — new requirements; `pt_exec_response (void**)` — out pointer for execution response
 
+Return: `e_status_code_t` — `E_ST_CODE_SUCCESS` on success, `E_ST_CODE_ERROR` on failure
 
-# Structure `device_runtime_sm_t`
-... (as before) ...
+Errors: returns `E_ST_CODE_ERROR` if `pt_dr` is NULL or if `*pt_exec_response` is NULL after offload
 
+Effects: updates requirements and calls `dr_sm_offload_function` to perform offload
 
-# Guards and actions (actual functions)
+References: `cognit/include/device_runtime.h`, `cognit/src/device_runtime.c`
+
+---
+
+## device_runtime_state_machine
+**Files:** `cognit/include/device_runtime_state_machine.h`, `cognit/src/device_runtime_state_machine.c`
+
+### Types (struct/typedef)
+- `State_t` (enum)
+  - Values: `INIT`, `SEND_INIT_REQUEST`, `GET_ECF_ADDRESS`, `READY`
+
+- `Event_t` (enum)
+  - Values: `ADDRESS_OBTAINED`, `TOKEN_NOT_VALID_ADDRESS`, `RETRY_GET_ADDRESS`, `LIMIT_GET_ADDRESS`, `ADDRESS_UPDATE_REQUIREMENTS`, `SUCCESS_AUTH`, `REPEAT_AUTH`, `RESULT_GIVEN`, `TOKEN_NOT_VALID_READY`, `TOKEN_NOT_VALID_READY_2`, `READY_UPDATE_REQUIREMENTS`, `REQUIREMENTS_UP`, `TOKEN_NOT_VALID_REQUIREMENTS`, `RETRY_REQUIREMENTS_UPLOAD`, `LIMIT_REQUIREMENTS_UPLOAD`, `SEND_INIT_UPDATE_REQUIREMENTS`, `TOKEN_UPDATED`, `UPDATE_ECF_ADDRESS`
+
+- `device_runtime_sm_t`
+  - Fields: `current_state: State_t`, `m_t_config: cognit_config_t`, `cfc: cognit_frontend_cli_t`, `ecf: edge_cluster_frontend_cli_t`, `biscuit_token: char[MAX_TOKEN_LENGTH]`, `app_req_id: int`, `m_t_requirements: scheduling_t`, `up_req_counter: int`, `get_address_counter: int`, `requirements_changed: bool`, `requirements_uploaded: bool`, `has_requirements_upload_limit_reached: int`, `has_address_request_limit_reached: int`
+
+### Macros / Constants
+- `MAX_REQ_UPLOAD_ATTEMPTS` — 3
+- `MAX_GET_ADDRESS_ATTEMPTS` — 3
+
+### Functions
 ```c
-// Guards
-bool address_obtained_condition(device_runtime_sm_t* sm);
-bool token_not_valid_address_condition(device_runtime_sm_t* sm);
-bool retry_get_address_condition(device_runtime_sm_t* sm);
-bool limit_get_address_condition(device_runtime_sm_t* sm);
-bool address_update_requirements_condition(device_runtime_sm_t* sm);
-// ... READY_* and REQUIREMENTS_* conditions ...
-
-// Actions
-void init_action(device_runtime_sm_t* sm);
-void send_init_request_action(device_runtime_sm_t* sm);
-void get_ecf_address_action(device_runtime_sm_t* sm);
-void ready_action(device_runtime_sm_t* sm);
+int dr_state_machine_execute_transition(device_runtime_sm_t* pt_dr_sm, Event_t event)
 ```
+Parameters: `pt_dr_sm (device_runtime_sm_t*)`, `event (Event_t)`
 
+Return: `int` — status of transition execution
 
-# Transitions (extended table)
-| From               | Event                          | Guard/Condition (summary)                 | To                 | Main action                          |
-|--------------------|--------------------------------|-------------------------------------------|--------------------|--------------------------------------|
-| `GET_ECF_ADDRESS`  | `ADDRESS_OBTAINED`             | ECF and CFC connected; no req changes     | `READY`            | `get_ecf_address_action` ➜ `READY`   |
-| `GET_ECF_ADDRESS`  | `TOKEN_NOT_VALID_ADDRESS`      | CFC disconnected                          | `INIT`             | Reauth                               |
-| `GET_ECF_ADDRESS`  | `RETRY_GET_ADDRESS`            | ECF not connected and limit not reached   | `GET_ECF_ADDRESS`  | Retry `+1`                           |
-| `GET_ECF_ADDRESS`  | `LIMIT_GET_ADDRESS`            | `MAX_GET_ADDRESS_ATTEMPTS` exceeded       | `INIT`             | Reset SM                             |
-| `GET_ECF_ADDRESS`  | `ADDRESS_UPDATE_REQUIREMENTS`  | Req changed and CFC connected             | `SEND_INIT_REQUEST`| Upload updated reqs                  |
-| `INIT`             | `SUCCESS_AUTH`                 | Non-empty token                           | `SEND_INIT_REQUEST`| `init_action` (auth OK)              |
-| `INIT`             | `REPEAT_AUTH`                  | Empty token                               | `INIT`             | Reauth                               |
-| `READY`            | `RESULT_GIVEN`                 | CFC/ECF connected; no changes             | `READY`            | N/A (no-op)                          |
-| `READY`            | `TOKEN_NOT_VALID_READY`        | CFC disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `TOKEN_NOT_VALID_READY_2`      | ECF disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `READY_UPDATE_REQUIREMENTS`    | Req changed and CFC/ECF connected         | `SEND_INIT_REQUEST`| Upload reqs                          |
-| `SEND_INIT_REQUEST`| `REQUIREMENTS_UP`              | Reqs uploaded; CFC connected; no changes  | `GET_ECF_ADDRESS`  | Request ECF address                  |
-| `SEND_INIT_REQUEST`| `TOKEN_NOT_VALID_REQUIREMENTS` | CFC disconnected                          | `INIT`             | Reauth                               |
-| `SEND_INIT_REQUEST`| `RETRY_REQUIREMENTS_UPLOAD`    | Req changed; not uploaded; limit not hit  | `SEND_INIT_REQUEST`| Retry upload                         |
-| `SEND_INIT_REQUEST`| `LIMIT_REQUIREMENTS_UPLOAD`    | Attempt limit reached                      | `INIT`             | Reset SM + clear reqs                |
-| `SEND_INIT_REQUEST`| `SEND_INIT_UPDATE_REQUIREMENTS`| Req changed; CFC connected                | `SEND_INIT_REQUEST`| Immediate upload                      |
+References: `cognit/include/device_runtime_state_machine.h`, `cognit/src/device_runtime_state_machine.c`
 
-
-# Requirements-update flow
-`dr_sm_update_requirements()` marks changes, triggers the appropriate transition according to state (`READY_UPDATE_REQUIREMENTS`, `ADDRESS_UPDATE_REQUIREMENTS`, etc.), and iterates retries until success or `MAX_REQ_UPLOAD_ATTEMPTS` is reached, in which case it clears `scheduling_t` and resets the SM.
-
-
-# Function offloading
-`dr_sm_offload_function()` runs if the state is `READY`. If not, it triggers the necessary transitions and retries. Synchronous execution performs: (1) upload to DaaS (obtains `fc_id`), (2) `ecf_cli_faas_exec_sync()` and returns `exec_resp--------------------------------------|------------------------------|--------------------------------------------------|
-| `current_state`                         | `State_t`                    | Current state                                   |
-| `m_t_config`                            | `cognit_config_t`            | Configuration                                   |
-| `cfc`                                   | `cognit_frontend_cli_t`      | Cognit Frontend client                          |
-| `ecf`                                   | `edge_cluster_frontend_cli_t`| Edge Cluster Frontend client                    |
-| `biscuit_token`                         | `char[MAX_TOKEN_LENGTH]`     | Session token                                   |
-| `app_req_id`                            | `int`                        | Requirements ID on server                       |
-| `m_t_requirements`                      | `scheduling_t`               | Current requirements                            |
-| `up_req_counter`, `get_address_counter` | `int`                        | Retry counters                                  |
-| `requirements_changed`                  | `bool`                       | Marks if there are pending req changes          |
-| `requirements_uploaded`                 | `bool`                       | Marks if requirements already uploaded          |
-| `has_*_limit_reached`                   | `int`                        | Flags for limit reached                         |
-
-
-# Public API
 ```c
-int  dr_state_machine_init(device_runtime_sm_t* pt_dr_sm,
-                           cognit_config_t      t_config,
-                           faas_t*              pt_faas);
-
-int  dr_state_machine_execute_transition(device_runtime_sm_t* pt_dr_sm,
-                                         Event_t             event);
-
-void dr_sm_offload_function(device_runtime_sm_t* pt_dr_sm,
-                            faas_t*              pt_faas,
-                            void**               pt_exec_response);
-
-e_status_code_t dr_sm_update_requirements(device_runtime_sm_t* pt_dr_sm,
-                                          scheduling_t         t_reqs);
+int dr_state_machine_init(device_runtime_sm_t* pt_dr_state_machine, cognit_config_t t_config, faas_t* pt_faas)
 ```
+Parameters: `pt_dr_state_machine (device_runtime_sm_t*)`, `t_config (cognit_config_t)`, `pt_faas (faas_t*)`
 
+Return: `int` — initialization result
 
-# Transitions (table)
-| From               | Event                          | Guard/Condition (summary)                 | To                 | Main action                          |
-|--------------------|--------------------------------|-------------------------------------------|--------------------|--------------------------------------|
-| `GET_ECF_ADDRESS`  | `ADDRESS_OBTAINED`             | ECF and CFC connected; no req changes     | `READY`            | `get_ecf_address_action` ➜ `READY`   |
-| `GET_ECF_ADDRESS`  | `TOKEN_NOT_VALID_ADDRESS`      | CFC disconnected                          | `INIT`             | Reauth                               |
-| `GET_ECF_ADDRESS`  | `RETRY_GET_ADDRESS`            | ECF not connected and limit not reached   | `GET_ECF_ADDRESS`  | Retry `+1`                           |
-| `GET_ECF_ADDRESS`  | `LIMIT_GET_ADDRESS`            | `MAX_GET_ADDRESS_ATTEMPTS` exceeded       | `INIT`             | Reset SM                             |
-| `GET_ECF_ADDRESS`  | `ADDRESS_UPDATE_REQUIREMENTS`  | Req changed and CFC connected             | `SEND_INIT_REQUEST`| Upload updated reqs                  |
-| `INIT`             | `SUCCESS_AUTH`                 | Non-empty token                           | `SEND_INIT_REQUEST`| `init_action` (auth OK)              |
-| `INIT`             | `REPEAT_AUTH`                  | Empty token                               | `INIT`             | Reauth                               |
-| `READY`            | `RESULT_GIVEN`                 | CFC/ECF connected; no changes             | `READY`            | N/A (no-op)                          |
-| `READY`            | `TOKEN_NOT_VALID_READY`        | CFC disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `TOKEN_NOT_VALID_READY_2`      | ECF disconnected                          | `INIT`             | Reauth                               |
-| `READY`            | `READY_UPDATE_REQUIREMENTS`    | Req changed and CFC/ECF connected         | `SEND_INIT_REQUEST`| Upload reqs                          |
-| `SEND_INIT_REQUEST`| `REQUIREMENTS_UP`              | Reqs uploaded; CFC connected; no changes  | `GET_ECF_ADDRESS`  | Request ECF address                  |
-| `SEND_INIT_REQUEST`| `TOKEN_NOT_VALID_REQUIREMENTS` | CFC disconnected                          | `INIT`             | Reauth                               |
-| `SEND_INIT_REQUEST`| `RETRY_REQUIREMENTS_UPLOAD`    | Req changed; not uploaded; limit not hit  | `SEND_INIT_REQUEST`| Retry upload                         |
-| `SEND_INIT_REQUEST`| `LIMIT_REQUIREMENTS_UPLOAD`    | Attempt limit reached                      | `INIT`             | Reset SM + clear reqs                |
-| `SEND_INIT_REQUEST`| `SEND_INIT_UPDATE_REQUIREMENTS`| Req changed; CFC connected                | `SEND_INIT_REQUEST`| Immediate upload                      |
+Effects: initializes internal clients, calls `pb_parser_init` and sets starting state
 
-> **Guard notes**: see `*_condition()` functions in `device_runtime_state_machine.c` for the exact logic of each guard.
+References: header and `cognit/src/device_runtime_state_machine.c`
 
-
-# Actions by state
-- **`init_action`**: initializes CFC, obtains token (`authenticate`), and resets counters.
-- **`send_init_request_action`**: uploads requirements to CFC; updates `requirements_uploaded` and `app_req_id`.
-- **`get_ecf_address_action`**: requests ECF address from CFC; on success initializes ECF (`ecf_cli_init`).
-- **`ready_action`**: enters READY and resets address counter.
-
-
-# Requirements-update flow
-`dr_sm_update_requirements()` marks changes, triggers the appropriate transition according to state (`READY_UPDATE_REQUIREMENTS`, `ADDRESS_UPDATE_REQUIREMENTS`, etc.), and iterates retries until success or `MAX_REQ_UPLOAD_ATTEMPTS` is reached, in which case it clears `scheduling_t` and resets the SM.
-
-
-# Function offloading
-`dr_sm_offload_function()` runs if the state is `READY`. If not, it triggers the necessary transitions and retries. Synchronous execution performs: (1) function upload to DaaS (obtains `fc_id`), (2) `ecf_cli_faas_exec_sync()` and returns `exec_response`.
-
----
-
-
-# <a name="cognit_frontend_cli"></a>cognit_frontend_cli.h (Frontend Client)
-
-## Overview
-Client for the Cognit Frontend (auth, requirements upload, and ECF address retrieval/negotiation).
-
-## Scheduling model (`scheduling_t`)
-
-**Geolocation**
-
-`geolocation_t`
-| Field     | Type  | Units  |
-|-----------|-------|--------|
-| latitude  | float | degrees|
-| longitude | float | degrees|
-
-**Application requirements**
-
-`scheduling_t`
-| Field                        | Type           | Units/Range | Description                                 |
-|-----------------------------|----------------|-------------|---------------------------------------------|
-| flavour                     | `char*`        |             | Flavor/Resource profile                     |
-| max_latency                 | `int`          | ms          | Maximum allowed latency                     |
-| max_function_execution_time | `float`        | seconds     | Max function execution time                 |
-| min_renewable               | `int`          | % (0–100)   | Minimum % of renewable energy               |
-| geolocation                 | `geolocation_t`|             | Geographic position                         |
-
-> `scheduling_t` is sent/updated against Cognit Frontend and is part of the resource-negotiation contract.
-
-## Defines & Macros
-| Macro                       | Value                 | Description                      |
-|----------------------------|-----------------------|----------------------------------|
-| `CF_AUTH_ENDPOINT`         | `"v1/authenticate"`   | Authentication endpoint          |
-| `CF_REQ_ENDPOINT`          | `"v1/app_requirements"` | Requirements upload            |
-| `CF_ECF_ADDRESS_ENDPOINT`  | `"ec_fe"`             | ECF address                      |
-| `FUNC_UPLOAD_ENDPOINT`     | `"v1/daas/upload"`    | Function upload to DaaS          |
-| `MAX_URL_LENGTH`           | `1024`                | Max URL length                   |
-| `CFC_REQ_TIMEOUT`          | `60` s                | Timeout per request              |
-| `MAX_TOKEN_LENGTH`         | `512`                 | Max token length                 |
-| `MAX_HOSTS/DATASTORES/VNETS`| `15`                 | Array limits in response         |
-| `NAME_MAX_LEN`             | `50`                  | Max name length                  |
-
-## Data Structures
-- `ecf_response_t` (ID, `name`, arrays `hosts/datastores/vnets`)
-
-> **Typical exposed functions** (summary):
-- `cognit_frontend_cli_init()`
-- `cognit_frontend_cli_authenticate()`
-- `cognit_frontend_cli_update_requirements()` → returns/updates `app_req_id`
-- `cognit_frontend_cli_get_ecf_address()` → fills structure with ECF address
-- `cfc_get_has_connection()`
-
-**Notes**
-- Manages token, timeouts, and endpoint URLs.
-
----
-
-
-# Overview
-Client for the Cognit Frontend (auth, requirements upload, and ECF address retrieval/negotiation).
-
-
-# Scheduling model (`scheduling_t`)
-
-**Geolocation**
-
-`geolocation_t`
-| Field     | Type  | Units  |
-|-----------|-------|--------|
-| latitude  | float | degrees|
-| longitude | float | degrees|
-
-**Application requirements**
-
-`scheduling_t`
-| Field                        | Type           | Units/Range | Description                                 |
-|-----------------------------|----------------|-------------|---------------------------------------------|
-| flavour                     | `char*`        |             | Flavor/Resource profile                     |
-| max_latency                 | `int`          | ms          | Maximum allowed latency                     |
-| max_function_execution_time | `float`        | seconds     | Max function execution time                 |
-| min_renewable               | `int`          | % (0–100)   | Minimum % of renewable energy               |
-| geolocation                 | `geolocation_t`|             | Geographic position                         |
-
-> `scheduling_t` is sent/updated against Cognit Frontend and is part of the resource-negotiation contract.
-
-
-# Defines & Macros
-| Macro                       | Value                 | Description                      |
-|----------------------------|-----------------------|----------------------------------|
-| `CF_AUTH_ENDPOINT`         | `"v1/authenticate"`   | Authentication endpoint          |
-| `CF_REQ_ENDPOINT`          | `"v1/app_requirements"` | Requirements upload            |
-| `CF_ECF_ADDRESS_ENDPOINT`  | `"ec_fe"`             | ECF address                      |
-| `FUNC_UPLOAD_ENDPOINT`     | `"v1/daas/upload"`    | Function upload to DaaS          |
-| `MAX_URL_LENGTH`           | `1024`                | Max URL length                   |
-| `CFC_REQ_TIMEOUT`          | `60` s                | Timeout per request              |
-| `MAX_TOKEN_LENGTH`         | `512`                 | Max token length                 |
-| `MAX_HOSTS/DATASTORES/VNETS`| `15`                 | Array limits in response         |
-| `NAME_MAX_LEN`             | `50`                  | Max name length                  |
-
-
-# Data Structures
-- `ecf_response_t` (ID, `name`, arrays `hosts/datastores/vnets`)
-
-> **Typical exposed functions** (summary):
-- `cognit_frontend_cli_init()`
-- `cognit_frontend_cli_authenticate()`
-- `cognit_frontend_cli_update_requirements()` → returns/updates `app_req_id`
-- `cognit_frontend_cli_get_ecf_address()` → fills structure with ECF address
-- `cfc_get_has_connection()`
-
-**Notes**
-- Manages token, timeouts, and endpoint URLs.
-
----
-
-
-# <a name="edge_cluster_frontend_cli"></a>edge_cluster_frontend_cli.h (ECF Client)
-
-## Overview
-Client for the Edge Cluster Frontend (function upload/execution).
-
-## Public API (summary)
 ```c
-void ecf_cli_init(edge_cluster_frontend_cli_t* pt, char* endpoint);
-int  ecf_cli_faas_exec_sync(edge_cluster_frontend_cli_t* pt, char* biscuit_token,
-                            int app_req_id, faas_t* faas, void** exec_response);
-int  ecf_cli_upload_function_to_daas(edge_cluster_frontend_cli_t* pt, char* biscuit_token,
-                                     faas_t* faas);
-void ecf_set_has_connection(edge_cluster_frontend_cli_t* pt, bool value);
-bool ecf_get_has_connection(edge_cluster_frontend_cli_t* pt);
+void dr_sm_offload_function(device_runtime_sm_t* pt_dr_sm, faas_t* pt_faas, void** pt_exec_response)
 ```
+Parameters: `pt_dr_sm`, `pt_faas`, `pt_exec_response`
 
-## Parameters and ownership
-| Function | Ownership/Notes |
-|---------|------------------|
-| `ecf_cli_init` | `endpoint` must be `\0`-terminated and persist while the client is in use. |
-| `ecf_cli_faas_exec_sync` | Writes to `*exec_response` with `malloc`; **the caller must `free()`**. Returns 0 on success; `<0` platform error; `>0` function error. |
-| `ecf_cli_upload_function_to_daas` | Returns internal `fc_id` (>=0) or `<0` on network/serialization error. |
+Return: `void`
 
-## Typical errors and mapping
-| Origin | Code/Condition     | Recommended action                    |
-|--------|--------------------|---------------------------------------|
-| HTTP   | `401 Unauthorized` | Re-authenticate and restart SM (`TOKEN_NOT_VALID_*` event). |
-| HTTP   | `5xx`              | Retry with exponential backoff up to N. |
-| Net    | Timeout            | Check `ui32_timeout_ms` and ECF connectivity. |
-| PB     | Serialization      | Verify buffer limits and nanopb schema. |
+Effects: performs offload flow to ECF client (may block on network)
 
----
+References: header and `cognit/src/device_runtime_state_machine.c`
 
-
-# Overview
-Client for the Edge Cluster Frontend (function upload/execution).
-
-
-# Public API (summary)
 ```c
-void ecf_cli_init(edge_cluster_frontend_cli_t* pt, char* endpoint);
-int  ecf_cli_faas_exec_sync(edge_cluster_frontend_cli_t* pt, char* biscuit_token,
-                            int app_req_id, faas_t* faas, void** exec_response);
-int  ecf_cli_upload_function_to_daas(edge_cluster_frontend_cli_t* pt, char* biscuit_token,
-                                     faas_t* faas);
-void ecf_set_has_connection(edge_cluster_frontend_cli_t* pt, bool value);
-bool ecf_get_has_connection(edge_cluster_frontend_cli_t* pt);
+e_status_code_t dr_sm_update_requirements(device_runtime_sm_t* pt_dr_sm, scheduling_t t_reqs)
 ```
+Parameters: `pt_dr_sm`, `t_reqs`
 
+Return: `e_status_code_t` — `E_ST_CODE_SUCCESS`/`E_ST_CODE_ERROR`
 
-# Parameters and ownership
-| Function | Ownership/Notes |
-|---------|------------------|
-| `ecf_cli_init` | `endpoint` must be `\0`-terminated and persist while the client is in use. |
-| `ecf_cli_faas_exec_sync` | Writes to `*exec_response` with `malloc`; **the caller must `free()`**. Returns 0 on success; `<0` platform error; `>0` function error. |
-| `ecf_cli_upload_function_to_daas` | Returns internal `fc_id` (>=0) or `<0` on network/serialization error. |
-
-
-# Typical errors and mapping
-| Origin | Code/Condition     | Recommended action                    |
-|--------|--------------------|---------------------------------------|
-| HTTP   | `401 Unauthorized` | Re-authenticate and restart SM (`TOKEN_NOT_VALID_*` event). |
-| HTTP   | `5xx`              | Retry with exponential backoff up to N. |
-| Net    | Timeout            | Check `ui32_timeout_ms` and ECF connectivity. |
-| PB     | Serialization      | Verify buffer limits and nanopb schema. |
+References: header and implementation
 
 ---
 
+## edge_cluster_frontend_cli
+**Files:** `cognit/include/edge_cluster_frontend_cli.h`, `cognit/src/edge_cluster_frontend_cli.c`
 
-# <a name="cf_parser"></a>cf_parser.h (Frontend Parsers)
+### Types (struct/typedef)
+- `edge_cluster_frontend_cli_t`
+  - Fields: `t_ecf_endpoint: char[MAX_URL_LENGTH]`, `has_connection: int`
 
-## Overview
-Parsing utilities to convert between structs and JSON (exchange with Frontend).
+### Macros / Constants
+- `MAX_URL_LENGTH`, `ECF_REQ_TIMEOUT`, `FAAS_REQUEST_ENDPOINT`
 
-## Public API (detailed)
+### Functions
 ```c
-void   cfparser_parse_str_response_as_token(char* token, uint8_t* payload);
-int8_t cfparser_parse_requirements_as_str_json(scheduling_t* reqs, uint8_t* buff, size_t* len);
-int8_t cfparser_parse_json_str_as_ecf_address(const char* json, ecf_response_t* ecf_res);
-int8_t faasparser_parse_fc_as_str_json(faas_t* faas, uint8_t* buff, size_t* len);
+void ecf_cli_init(edge_cluster_frontend_cli_t* pt_edge_cluster_frontend_cli, char* c_endpoint)
 ```
+Parameters: client, `c_endpoint (char*)` — endpoint URL
 
-## Contracts
-- **Buffers**: `buff` must have sufficient capacity; `*len` outputs bytes written.
-- **Errors**: `JSON_ERR_CODE_OK` (0), `JSON_ERR_CODE_INVALID_JSON` (-1), `JSON_ERR_CODE_OVERFLOW` (-2).
-- **Compatibility**: keep optional fields for future extensions.
+Return: `void`
 
-## Example
+Effects: initializes the client endpoint
+
+References: `cognit/include/edge_cluster_frontend_cli.h`, `cognit/src/edge_cluster_frontend_cli.c`
+
 ```c
-uint8_t buf[512]; size_t n=sizeof(buf);
-int8_t rc = cfparser_parse_requirements_as_str_json(&reqs, buf, &n);
-if (rc==JSON_ERR_CODE_OK) {
-    http_send_json((char*)buf, n);
-}
+int ecf_cli_faas_exec_sync(edge_cluster_frontend_cli_t* pt_edge_cluster_frontend_cli, char* biscuit_token, int app_req_id, faas_t* pt_faas, void** pt_exec_response)
 ```
+Parameters: client, `biscuit_token`, `app_req_id`, `pt_faas`, `pt_exec_response`
 
----
+Return: `int` — 0 on success, error code otherwise
 
+Effects: performs synchronous FaaS execution request to Edge Cluster
 
-# Overview
-Parsing utilities to convert between structs and JSON (exchange with Frontend).
+References: header and source
 
-
-# Public API (detailed)
 ```c
-void   cfparser_parse_str_response_as_token(char* token, uint8_t* payload);
-int8_t cfparser_parse_requirements_as_str_json(scheduling_t* reqs, uint8_t* buff, size_t* len);
-int8_t cfparser_parse_json_str_as_ecf_address(const char* json, ecf_response_t* ecf_res);
-int8_t faasparser_parse_fc_as_str_json(faas_t* faas, uint8_t* buff, size_t* len);
+int ecf_cli_upload_function_to_daas(edge_cluster_frontend_cli_t* pt_edge_cluster_frontend_cli, char* biscuit_token, faas_t* pt_faas)
 ```
+Parameters: client, biscuit token, faas pointer
 
+Return: `int` — 0 on success
 
-# Contracts
-- **Buffers**: `buff` must have sufficient capacity; `*len` outputs bytes written.
-- **Errors**: `JSON_ERR_CODE_OK` (0), `JSON_ERR_CODE_INVALID_JSON` (-1), `JSON_ERR_CODE_OVERFLOW` (-2).
-- **Compatibility**: keep optional fields for future extensions.
+References: header and source
 
-
-# Example
 ```c
-uint8_t buf[512]; size_t n=sizeof(buf);
-int8_t rc = cfparser_parse_requirements_as_str_json(&reqs, buf, &n);
-if (rc==JSON_ERR_CODE_OK) {
-    http_send_json((char*)buf, n);
-}
+void ecf_set_has_connection(edge_cluster_frontend_cli_t* pt_edge_cluster_frontend_cli, bool value)
 ```
+Parameters: client, value
 
----
+Return: void
 
+References: header
 
-# <a name="faas_parser"></a>faas_parser.h
-
-## Overview
-Parsing of function parameters and response.
-
-## Data Structures
-### `SExecResponse`
-| Field   | Type  | Description                               |
-|---------|-------|-------------------------------------------|
-| `code`  | `int` | Execution return code                     |
-| `result`| `void*` | Pointer to result (caller owns)         |
-
-> **Note**: document size/type limits of the payload according to nanopb messages.
-
----
-
-
-# Overview
-Parsing of function parameters and response.
-
-
-# Data Structures
-## `SExecResponse`
-| Field   | Type  | Description                               |
-|---------|-------|-------------------------------------------|
-| `code`  | `int` | Execution return code                     |
-| `result`| `void*` | Pointer to result (caller owns)         |
-
-> **Note**: document size/type limits of the payload according to nanopb messages.
-
----
-
-
-# `SExecResponse`
-| Field   | Type  | Description                               |
-|---------|-------|-------------------------------------------|
-| `code`  | `int` | Execution return code                     |
-| `result`| `void*` | Pointer to result (caller owns)         |
-
-> **Note**: document size/type limits of the payload according to nanopb messages.
-
----
-
-
-# <a name="pb_parser"></a>pb_parser.h
-
-## Overview
-Nanopb serialization/deserialization for FaaS messages.
-
-## Public API
 ```c
-void pb_parser_init(faas_t* pt_faas);
-int  pb_serialize_faas_param(faas_t* pt_faas, uint8_t* buf, size_t buf_len, size_t* out_len);
-int  pb_deserialize_faas_param(uint8_t* res_buf, size_t buf_len, size_t* res_len, void** result);
+bool ecf_get_has_connection(edge_cluster_frontend_cli_t* pt_edge_cluster_frontend_cli)
 ```
+Parameters: client
 
-**Ownership**: the caller manages all buffers and frees `result`.
+Return: bool
+
+References: header
 
 ---
 
+## faas_parser
+**Files:** `cognit/include/faas_parser.h`, `cognit/src/faas_parser.c`
 
-# Overview
-Nanopb serialization/deserialization for FaaS messages.
+### Types (struct/typedef)
+- `exec_return_code_t` (enum): `SUCCESS = 0`, `ERROR = -1`
+- `exec_response_t`
+  - Fields: `ret_code: exec_return_code_t`, `res: void**`, `err_code: long`, `ret_len: size_t`
 
+### Macros / Constants
+- `JSON_ERR_CODE_OK = 0`, `JSON_ERR_CODE_INVALID_JSON = -1`
 
-# Public API
+### Functions
 ```c
-void pb_parser_init(faas_t* pt_faas);
-int  pb_serialize_faas_param(faas_t* pt_faas, uint8_t* buf, size_t buf_len, size_t* out_len);
-int  pb_deserialize_faas_param(uint8_t* res_buf, size_t buf_len, size_t* res_len, void** result);
+int8_t faasparser_parse_exec_faas_params_as_str_json(faas_t* exec_faas_params, uint8_t* ui8_payload_buff, size_t* payload_len)
 ```
+Parameters: `exec_faas_params`, `ui8_payload_buff`, `payload_len`
 
-**Ownership**: the caller manages all buffers and frees `result`.
+Return: `int8_t` — 0 on success, -1 on error
 
----
+Effects: serializes FaaS params into JSON, base64-encodes protobuf, computes hash
 
+References: header and `cognit/src/faas_parser.c`
 
-# <a name="cognit_http"></a>cognit_http.h
-
-## Overview
-HTTP(S) abstraction for communication with the platform.
-
-## Data Structures
-- `http_config_t`: `c_url`, `c_method`, `c_token`/`c_username`/`c_password`, `ui32_timeout_ms`, `t_http_response`.
-- `http_response_t`: response buffer, size, and `l_http_code`.
-
-## Public API
 ```c
-int8_t my_http_send_req_cb(const char* c_buffer, size_t size, http_config_t* config);
+int8_t faasparser_parse_json_str_as_exec_response(const char* json_str, void** pt_res)
 ```
-**Timeouts** controlled by `ui32_timeout_ms`.
+Parameters: `json_str`, `pt_res`
 
----
+Return: `int8_t` — 0 on success, -1 on error
 
+References: header and source
 
-# Overview
-HTTP(S) abstraction for communication with the platform.
-
-
-# Data Structures
-- `http_config_t`: `c_url`, `c_method`, `c_token`/`c_username`/`c_password`, `ui32_timeout_ms`, `t_http_response`.
-- `http_response_t`: response buffer, size, and `l_http_code`.
-
-
-# Public API
 ```c
-int8_t my_http_send_req_cb(const char* c_buffer, size_t size, http_config_t* config);
+void faas_log_json_error_detail(const char* response_body)
 ```
-**Timeouts** controlled by `ui32_timeout_ms`.
+Parameters: `response_body`
+
+Return: void
+
+References: header
 
 ---
 
+## pb_parser
+**Files:** `cognit/include/pb_parser.h`, `cognit/src/pb_parser.c`
 
-# <a name="cognit_encoding"></a>cognit_encoding.h
+### Types (struct/typedef)
+- `faas_t`
+  - Fields: `myfunc: MyFunc`, `fc_id: int`, `params: MyParam[MAX_PARAMS]`, `params_count: uint8_t`
 
-## Overview
-Base64 (encode/decode) and SHA-256 hash.
+### Macros / Constants
+- `MAX_PARAMS` — 16
 
-## Public API
+### Functions
 ```c
-int cognit_base64_encode(unsigned char str_b64_buff[], size_t buff_len, size_t *base64_len, char str[], int str_len);
-int cognit_base64_decode(char decoded_buff[], size_t buff_size, size_t* decoded_len, const unsigned char* str, size_t str_len);
-int cognit_hash(const unsigned char* str, size_t str_len, unsigned char hash[]);
+void pb_parser_init(faas_t* pt_faas)
 ```
+Parameters: `pt_faas`
 
----
+Return: void
 
+Effects: initialize `faas_t` internal fields
 
-# Overview
-Base64 (encode/decode) and SHA-256 hash.
+References: `cognit/include/pb_parser.h`, `cognit/src/pb_parser.c`
 
-
-# Public API
+Various helper signatures generated in header (examples):
 ```c
-int cognit_base64_encode(unsigned char str_b64_buff[], size_t buff_len, size_t *base64_len, char str[], int str_len);
-int cognit_base64_decode(char decoded_buff[], size_t buff_size, size_t* decoded_len, const unsigned char* str, size_t str_len);
-int cognit_hash(const unsigned char* str, size_t str_len, unsigned char hash[]);
+void printParams(faas_t* pt_faas);
+void addFLOATVar(faas_t* pt_faas, float val);
+void addDOUBLEVar(faas_t* pt_faas, double val);
+void addINT64Var(faas_t* pt_faas, int64_t val);
+void addBYTESParam(faas_t* pt_faas, uint8_t* bytes, size_t len);
+void addSTRINGParam(faas_t* pt_faas, const char* string);
+void addFC(faas_t* pt_faas, char* fc_code);
+int pb_serialize_fc(faas_t* pt_faas, uint8_t* fc_req_buf, int buf_len);
+int pb_serialize_faas_param(faas_t* pt_faas, int num, uint8_t* req_buf, int len);
+int pb_deserialize_faas_param(uint8_t* res_buf, size_t buf_len, size_t* res_len, void** result);
 ```
+Parameters/Returns: see declarations in `cognit/include/pb_parser.h`
+
+Effects: wrappers around nanopb encode/decode for project-specific proto messages
+
+References: `cognit/include/pb_parser.h`, `cognit/src/pb_parser.c`
 
 ---
 
+## logger
+**Files:** `cognit/include/logger.h`
 
-# <a name="logger"></a>logger.h
+### Macros / Constants
+- `COGNIT_LOG_LEVEL_TRACE` — 0
+- `COGNIT_LOG_LEVEL_DEBUG` — 1
+- `COGNIT_LOG_LEVEL_INFO` — 2
+- `COGNIT_LOG_LEVEL_ERROR` — 3
+- `COGNIT_LOG_LEVEL` — configured default (`COGNIT_LOG_LEVEL_DEBUG`)
 
-Logging macros (`COGNIT_LOG_DEBUG/INFO/ERROR/TRACE`). Verbosity control via `COGNIT_LOG_LEVEL`.
+- `COGNIT_LOG_TRACE(...)`, `COGNIT_LOG_DEBUG(...)`, `COGNIT_LOG_INFO(...)`, `COGNIT_LOG_ERROR(...)` — printf-backed logging macros
+
+Notes: macros print tags and messages; arguments are evaluated unconditionally (watch side effects).
+
+References: `cognit/include/logger.h`
 
 ---
 
+## cognit/nanopb (core headers)
+**Files:** `cognit/nanopb/pb.h`, `cognit/nanopb/pb_common.h`, `cognit/nanopb/pb_encode.h`, `cognit/nanopb/pb_decode.h`, `cognit/nanopb/pb_common.c`, `cognit/nanopb/pb_encode.c`, `cognit/nanopb/pb_decode.c`, `cognit/nanopb/nano.pb.h`, `cognit/nanopb/nano.pb.c`
 
-# <a name="nanopb_serialization"></a>nanopb serialization
+### Types (struct/typedef)
+- `pb_byte_t`, `pb_type_t`, `pb_msgdesc_t`, `pb_field_iter_t`, `pb_istream_t`, `pb_ostream_t` — nanopb core types
 
-Schemas in `cognit/nanopb/*.pb.h`. Default max size: **512 B** (configurable). Maintain backward compatibility.
+### Macros / Constants
+- `NANOPB_VERSION` — "nanopb-1.0.0-dev"
+- PB_*, PB_LTYPE_*, PB_HTYPE_*, PB_ATYPE_*, PB_SIZE_MAX etc. — encoding/decoding control macros
+
+### Functions (high-level)
+From `pb_encode.h` / `pb_decode.h`:
+```c
+bool pb_encode(pb_ostream_t *stream, const pb_msgdesc_t *fields, const void *src_struct);
+pb_ostream_t pb_ostream_from_buffer(pb_byte_t *buf, size_t bufsize);
+bool pb_decode(pb_istream_t *stream, const pb_msgdesc_t *fields, void *dest_struct);
+void pb_release(const pb_msgdesc_t *fields, void *dest_struct);
+pb_istream_t pb_istream_from_buffer(const pb_byte_t *buf, size_t msglen);
+```
+Parameters/Returns: see nanopb headers in `cognit/nanopb/`
+
+Notes: nanopb implementation files provide varint encoding/decoding, stream helpers, submessage handling and release/free helpers used by `pb_parser`.
+
+References: files under `cognit/nanopb/`
 
 ---
