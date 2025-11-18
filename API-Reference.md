@@ -1,17 +1,17 @@
-## cf_parser
+# cf_parser
 **Files:** `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - Uses `scheduling_t`, `ecf_response_t` (declared in `cognit_frontend_cli.h`) and `faas_t` (from `pb_parser.h`).
 
-### Enums
+## Enums
 - None exported.
 
-### Macros / Constants
+## Macros / Constants
 - `JSON_ERR_CODE_OK` — 0 — success
 - `JSON_ERR_CODE_INVALID_JSON` — -1 — invalid JSON or error building JSON
 
-### Functions
+## Functions
 ```c
 void cfparser_parse_str_response_as_token(char* token, uint8_t* ui8_payload)
 ```
@@ -64,10 +64,10 @@ References: `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
 
 ---
 
-## cognit_frontend_cli
+# cognit_frontend_cli
 **Files:** `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `geolocation_t`
   - Fields: `latitude: float`, `longitude: float`
 
@@ -87,14 +87,14 @@ References: `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
 - `cognit_frontend_cli_t`
   - Fields: `m_t_config: cognit_config_t*`, `ecf_resp: ecf_response_t`, `has_connection: bool`
 
-### Enums
+## Enums
 - None exported.
 
-### Macros / Constants
+## Macros / Constants
 - `CF_AUTH_ENDPOINT`, `CF_REQ_ENDPOINT`, `CF_ECF_ADDRESS_ENDPOINT`, `FUNC_UPLOAD_ENDPOINT` — endpoint path constants
 - `MAX_TOKEN_LENGTH`, `MAX_URL_LENGTH`, `NAME_MAX_LEN`, etc.
 
-### Functions
+## Functions
 ```c
 int cognit_frontend_cli_init(cognit_frontend_cli_t* t_cognit_frontend_cli, cognit_config_t* pt_cognit_config)
 ```
@@ -174,16 +174,16 @@ References: `cognit/include/cognit_frontend_cli.h`
 
 ---
 
-## cognit_encoding
+# cognit_encoding
 **Files:** `cognit/include/cognit_encoding.h`, `cognit/src/cognit_encoding.c`
 
-### Types
+## Types
 - None exported.
 
-### Macros / Constants
+## Macros / Constants
 - None exported.
 
-### Functions
+## Functions
 ```c
 int cognit_base64_encode(unsigned char str_b64_buff[], size_t buff_len, size_t *base64_len, char str[], int str_len)
 ```
@@ -219,10 +219,10 @@ References: `cognit/include/cognit_encoding.h`
 
 ---
 
-## cognit_http
+# cognit_http
 **Files:** `cognit/include/cognit_http.h`, `cognit/src/cognit_http.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `http_response_t`
   - Fields: `ui8_response_data_buffer: uint8_t[MAX_HTTP_RESPONSE_SIZE]`, `size: size_t`, `l_http_code: long`
 
@@ -231,12 +231,12 @@ References: `cognit/include/cognit_encoding.h`
 
 - `send_http_req_cb_t` — callback type: `int (*)(const char*, size_t, http_config_t*)`
 
-### Macros / Constants
+## Macros / Constants
 - `STR_PROTOCOL` — "https"
 - `HTTP_METHOD_GET`, `HTTP_METHOD_POST`, etc.
 - `MAX_HTTP_RESPONSE_SIZE`, `MAX_HTTP_TRANSMISSION_SIZE`
 
-### Functions
+## Functions
 ```c
 int8_t cognit_http_send(const char* c_buffer, size_t size, http_config_t* config)
 ```
@@ -254,23 +254,23 @@ References: `cognit/include/cognit_http.h`, `cognit/src/cognit_http.c`
 
 ---
 
-## device_runtime
+# device_runtime
 **Files:** `cognit/include/device_runtime.h`, `cognit/src/device_runtime.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `device_runtime_t`
   - Fields: `m_t_config: cognit_config_t` — runtime configuration
     `m_t_device_runtime_sm: device_runtime_sm_t` — internal state machine
 
-### Enums
+## Enums
 - `e_status_code_t`
   - `E_ST_CODE_SUCCESS = 0` — success
   - `E_ST_CODE_ERROR = -1` — generic error
 
-### Macros / Constants
+## Macros / Constants
 - `FAAS_MAX_SEND_PAYLOD_SIZE` — 16384 (16KB)
 
-### Functions
+## Functions
 ```c
 e_status_code_t device_runtime_init(device_runtime_t* pt_dr, cognit_config_t t_config, scheduling_t t_reqs, faas_t* pt_faas)
 ```
@@ -299,10 +299,10 @@ References: `cognit/include/device_runtime.h`, `cognit/src/device_runtime.c`
 
 ---
 
-## device_runtime_state_machine
+# device_runtime_state_machine
 **Files:** `cognit/include/device_runtime_state_machine.h`, `cognit/src/device_runtime_state_machine.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `State_t` (enum)
   - Values: `INIT`, `SEND_INIT_REQUEST`, `GET_ECF_ADDRESS`, `READY`
 
@@ -312,11 +312,11 @@ References: `cognit/include/device_runtime.h`, `cognit/src/device_runtime.c`
 - `device_runtime_sm_t`
   - Fields: `current_state: State_t`, `m_t_config: cognit_config_t`, `cfc: cognit_frontend_cli_t`, `ecf: edge_cluster_frontend_cli_t`, `biscuit_token: char[MAX_TOKEN_LENGTH]`, `app_req_id: int`, `m_t_requirements: scheduling_t`, `up_req_counter: int`, `get_address_counter: int`, `requirements_changed: bool`, `requirements_uploaded: bool`, `has_requirements_upload_limit_reached: int`, `has_address_request_limit_reached: int`
 
-### Macros / Constants
+## Macros / Constants
 - `MAX_REQ_UPLOAD_ATTEMPTS` — 3
 - `MAX_GET_ADDRESS_ATTEMPTS` — 3
 
-### Functions
+## Functions
 ```c
 int dr_state_machine_execute_transition(device_runtime_sm_t* pt_dr_sm, Event_t event)
 ```
@@ -359,17 +359,17 @@ References: header and implementation
 
 ---
 
-## edge_cluster_frontend_cli
+# edge_cluster_frontend_cli
 **Files:** `cognit/include/edge_cluster_frontend_cli.h`, `cognit/src/edge_cluster_frontend_cli.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `edge_cluster_frontend_cli_t`
   - Fields: `t_ecf_endpoint: char[MAX_URL_LENGTH]`, `has_connection: int`
 
-### Macros / Constants
+## Macros / Constants
 - `MAX_URL_LENGTH`, `ECF_REQ_TIMEOUT`, `FAAS_REQUEST_ENDPOINT`
 
-### Functions
+## Functions
 ```c
 void ecf_cli_init(edge_cluster_frontend_cli_t* pt_edge_cluster_frontend_cli, char* c_endpoint)
 ```
@@ -421,18 +421,18 @@ References: header
 
 ---
 
-## faas_parser
+# faas_parser
 **Files:** `cognit/include/faas_parser.h`, `cognit/src/faas_parser.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `exec_return_code_t` (enum): `SUCCESS = 0`, `ERROR = -1`
 - `exec_response_t`
   - Fields: `ret_code: exec_return_code_t`, `res: void**`, `err_code: long`, `ret_len: size_t`
 
-### Macros / Constants
+## Macros / Constants
 - `JSON_ERR_CODE_OK = 0`, `JSON_ERR_CODE_INVALID_JSON = -1`
 
-### Functions
+## Functions
 ```c
 int8_t faasparser_parse_exec_faas_params_as_str_json(faas_t* exec_faas_params, uint8_t* ui8_payload_buff, size_t* payload_len)
 ```
@@ -464,17 +464,17 @@ References: header
 
 ---
 
-## pb_parser
+# pb_parser
 **Files:** `cognit/include/pb_parser.h`, `cognit/src/pb_parser.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `faas_t`
   - Fields: `myfunc: MyFunc`, `fc_id: int`, `params: MyParam[MAX_PARAMS]`, `params_count: uint8_t`
 
-### Macros / Constants
+## Macros / Constants
 - `MAX_PARAMS` — 16
 
-### Functions
+## Functions
 ```c
 void pb_parser_init(faas_t* pt_faas)
 ```
@@ -507,10 +507,10 @@ References: `cognit/include/pb_parser.h`, `cognit/src/pb_parser.c`
 
 ---
 
-## logger
+# logger
 **Files:** `cognit/include/logger.h`
 
-### Macros / Constants
+## Macros / Constants
 - `COGNIT_LOG_LEVEL_TRACE` — 0
 - `COGNIT_LOG_LEVEL_DEBUG` — 1
 - `COGNIT_LOG_LEVEL_INFO` — 2
@@ -525,17 +525,17 @@ References: `cognit/include/logger.h`
 
 ---
 
-## cognit/nanopb (core headers)
+# cognit/nanopb (core headers)
 **Files:** `cognit/nanopb/pb.h`, `cognit/nanopb/pb_common.h`, `cognit/nanopb/pb_encode.h`, `cognit/nanopb/pb_decode.h`, `cognit/nanopb/pb_common.c`, `cognit/nanopb/pb_encode.c`, `cognit/nanopb/pb_decode.c`, `cognit/nanopb/nano.pb.h`, `cognit/nanopb/nano.pb.c`
 
-### Types (struct/typedef)
+## Types (struct/typedef)
 - `pb_byte_t`, `pb_type_t`, `pb_msgdesc_t`, `pb_field_iter_t`, `pb_istream_t`, `pb_ostream_t` — nanopb core types
 
-### Macros / Constants
+## Macros / Constants
 - `NANOPB_VERSION` — "nanopb-1.0.0-dev"
 - PB_*, PB_LTYPE_*, PB_HTYPE_*, PB_ATYPE_*, PB_SIZE_MAX etc. — encoding/decoding control macros
 
-### Functions (high-level)
+## Functions (high-level)
 From `pb_encode.h` / `pb_decode.h`:
 ```c
 bool pb_encode(pb_ostream_t *stream, const pb_msgdesc_t *fields, const void *src_struct);
