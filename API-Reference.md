@@ -95,82 +95,101 @@ References: `cognit/include/cf_parser.h`, `cognit/src/cf_parser.c`
 - `MAX_TOKEN_LENGTH`, `MAX_URL_LENGTH`, `NAME_MAX_LEN`, etc.
 
 ## Functions
-```c
-int cognit_frontend_cli_init(cognit_frontend_cli_t* t_cognit_frontend_cli, cognit_config_t* pt_cognit_config)
-```
-Parameters: `t_cognit_frontend_cli (cognit_frontend_cli_t*)` — client to initialize; `pt_cognit_config (cognit_config_t*)` — config
-
-Return: `int` — 0 on success, -1 on error
-
-Errors: returns -1 on invalid config or failure to initialize
-
-Effects: stores configuration and prepares client
-
-References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
 
 ```c
-int cognit_frontend_cli_authenticate(cognit_frontend_cli_t* t_cognit_frontend_cli, char* token)
+int cognit_frontend_cli_init(cognit_frontend_cli_t* pt_cognit_frontend_cli, cognit_config_t* pt_cognit_config)
 ```
-Parameters: `t_cognit_frontend_cli (cognit_frontend_cli_t*)`, `token (char*)` — output token buffer
 
-Return: `int` — 0 on success, -1 on error
+Parameters: pt_cognit_frontend_cli (cognit_frontend_cli_t*) — client to initialize; pt_cognit_config (cognit_config_t*) — config (stored as pointer inside client)
 
-Effects: contacts Cognit frontend to obtain biscuit token (via `cognit_http_send`)
+Return: int — 0 on success, -1 on error
 
-References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+Errors: returns -1 if any pointer is NULL
 
+Effects: zeroes the client struct, sets has_connection=false, and stores pt_cognit_config pointer
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
+
+```c
+int cognit_frontend_cli_authenticate(cognit_frontend_cli_t* pt_cognit_frontend_cli, char* token)
+```
+
+Parameters: pt_cognit_frontend_cli (cognit_frontend_cli_t*); token (char*) — output token buffer
+
+Return: int — 0 on success, -1 on error
+
+Effects: POST ${cognit_frontend_endpoint}/v1/authenticate using basic auth (cognit_frontend_usr/pwd), expects HTTP 200/201, parses token from response into token, sets has_connection accordingly
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
 ```c
 int cognit_frontend_cli_update_requirements(cognit_frontend_cli_t* pt_cognit_frontend_cli, char* biscuit_token, scheduling_t t_app_reqs, int* pt_app_req_id)
 ```
-Parameters: client, `biscuit_token (char*)`, `t_app_reqs (scheduling_t)`, `pt_app_req_id (int*)`
 
-Return: `int` — 0 on success, -1 on error
+Parameters: client; biscuit_token (char*); t_app_reqs (scheduling_t); pt_app_req_id (int*) — output app requirement id
 
-Effects: builds JSON (via `cf_parser`) and sends to Cognit frontend
+Return: int — 0 on success, -1 on error
 
-References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+Effects: builds requirements JSON (cfparser_parse_requirements_as_str_json) and POSTs to ${endpoint}/v1/app_requirements with token; expects HTTP 200/201; parses response body as integer (atoi) into *pt_app_req_id; sets has_connection accordingly
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
 
 ```c
 int cognit_frontend_cli_get_ecf_address(cognit_frontend_cli_t* pt_cognit_frontend_cli, char* biscuit_token, int app_req_id)
 ```
-Parameters: client, `biscuit_token (char*)`, `app_req_id (int)`
 
-Return: `int` — 0 on success, -1 on error
+Parameters: client; biscuit_token (char*); app_req_id (int)
 
-Effects: retrieves ECF address and fills `ecf_response_t`
+Return: int — 0 on success, -1 on error
 
-References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+Effects: GET ${endpoint}/v1/app_requirements/<app_req_id>/ec_fe with token; expects HTTP 200/201; parses JSON into pt_cognit_frontend_cli->ecf_resp (cfparser_parse_json_str_as_ecf_address); sets has_connection accordingly
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
+
+```c
+int cognit_frontend_cli_delete(cognit_frontend_cli_t* pt_cognit_frontend_cli, char* biscuit_token, int app_req_id)
+```
+
+Parameters: client; biscuit_token (char*); app_req_id (int)
+
+Return: int — 0 on success, -1 on error
+
+Effects: DELETE ${endpoint}/v1/app_requirements/<app_req_id> with token; expects HTTP 204; sets has_connection accordingly
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
 
 ```c
 int cfc_cli_upload_function_to_daas(cognit_frontend_cli_t* pt_cfc_cli, char* biscuit_token, faas_t* pt_faas)
 ```
-Parameters: client, `biscuit_token`, `pt_faas`
 
-Return: `int` — 0 on success, -1 on error
+Parameters: client; biscuit_token (char*); pt_faas (faas_t*)
 
-Effects: uploads function package to DaaS via HTTP
+Return: int — fc_id on success (>0), 0 on error
 
-References: `cognit/include/cognit_frontend_cli.h`, `cognit/src/cognit_frontend_cli.c`
+Effects: serializes FC to JSON (faasparser_parse_fc_as_str_json) and POSTs to ${endpoint}/v1/daas/upload; expects HTTP 200 and a numeric response body; parses fc_id = atoi(response). Note: current implementation sets has_connection=false even on successful upload.
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
 
 ```c
 void cfc_set_has_connection(cognit_frontend_cli_t* pt_cognit_frontend_cli, bool value)
 ```
-Parameters: client, `value (bool)`
 
-Return: `void`
+Parameters: client, value (bool)
 
-Effects: sets client connectivity flag
+Return: void
 
-References: `cognit/include/cognit_frontend_cli.h`
+Effects: sets pt_cognit_frontend_cli->has_connection = value (no NULL check)
+
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
 
 ```c
 bool cfc_get_has_connection(cognit_frontend_cli_t* pt_cognit_frontend_cli)
 ```
+
 Parameters: client
 
-Return: `bool` — connection flag
+Return: bool — current has_connection (no NULL check)
 
-References: `cognit/include/cognit_frontend_cli.h`
+References: cognit/include/cognit_frontend_cli.h, cognit/src/cognit_frontend_cli.c
 
 ---
 
@@ -271,31 +290,48 @@ References: `cognit/include/cognit_http.h`, `cognit/src/cognit_http.c`
 - `FAAS_MAX_SEND_PAYLOD_SIZE` — 16384 (16KB)
 
 ## Functions
+
 ```c
 e_status_code_t device_runtime_init(device_runtime_t* pt_dr, cognit_config_t t_config, scheduling_t t_reqs, faas_t* pt_faas)
 ```
-Parameters: `pt_dr (device_runtime_t*)` — runtime instance; `t_config (cognit_config_t)` — configuration; `t_reqs (scheduling_t)` — initial app requirements; `pt_faas (faas_t*)` — FaaS helper
 
-Return: `e_status_code_t` — success or error (function returns the result from `dr_state_machine_init`)
+Parameters: pt_dr (device_runtime_t*) — runtime instance; t_config (cognit_config_t) — configuration (copied by value into pt_dr->m_t_config); t_reqs (scheduling_t) — initial requirements; pt_faas (faas_t*)
 
-Errors: returns `E_ST_CODE_ERROR` if `pt_dr` is NULL
+Return: e_status_code_t — returns the value returned by dr_state_machine_init (current code stores it in an int and returns it)
 
-Effects: zeroes the runtime struct, stores config, initializes the state machine (`dr_state_machine_init`), and uploads requirements (`dr_sm_update_requirements`)
+Errors: returns E_ST_CODE_ERROR if pt_dr is NULL
 
-References: declaration `cognit/include/device_runtime.h`, implementation `cognit/src/device_runtime.c`
+Effects: memset(pt_dr, 0, sizeof(device_runtime_t)), stores config, calls dr_state_machine_init(...), then calls dr_sm_update_requirements(...) (its return value is ignored)
+
+References: cognit/include/device_runtime.h, cognit/src/device_runtime.c
 
 ```c
 e_status_code_t device_runtime_call(device_runtime_t* pt_dr, faas_t* pt_faas, scheduling_t t_new_reqs, void** pt_exec_response)
 ```
-Parameters: `pt_dr (device_runtime_t*)` — runtime; `pt_faas (faas_t*)` — FaaS params; `t_new_reqs (scheduling_t)` — new requirements; `pt_exec_response (void**)` — out pointer for execution response
 
-Return: `e_status_code_t` — `E_ST_CODE_SUCCESS` on success, `E_ST_CODE_ERROR` on failure
+Parameters: pt_dr (device_runtime_t*); pt_faas (faas_t*); t_new_reqs (scheduling_t); pt_exec_response (void**) — output execution response pointer
 
-Errors: returns `E_ST_CODE_ERROR` if `pt_dr` is NULL or if `*pt_exec_response` is NULL after offload
+Return: e_status_code_t — E_ST_CODE_SUCCESS on success; error code otherwise
 
-Effects: updates requirements and calls `dr_sm_offload_function` to perform offload
+Errors: returns E_ST_CODE_ERROR if pt_dr is NULL; returns error if offload fails; returns E_ST_CODE_ERROR if *pt_exec_response == NULL after offload
 
-References: `cognit/include/device_runtime.h`, `cognit/src/device_runtime.c`
+Effects: calls dr_sm_update_requirements(...) (return ignored), then dr_sm_offload_function(...)
+
+References: cognit/include/device_runtime.h, cognit/src/device_runtime.c
+
+```c
+e_status_code_t device_runtime_free(device_runtime_t* pt_dr)
+```
+
+Parameters: pt_dr (device_runtime_t*) — runtime instance
+
+Return: e_status_code_t — E_ST_CODE_ERROR if pt_dr is NULL, otherwise E_ST_CODE_SUCCESS
+
+Effects: calls dr_state_machine_stop(...) (return value ignored), then zeroes the runtime struct with memset
+
+Notes: current implementation does not free any heap-owned fields that might exist inside cognit_config_t (a free_config() helper exists but is unused)
+
+References: cognit/include/device_runtime.h, cognit/src/device_runtime.c
 
 ---
 
@@ -338,24 +374,75 @@ Effects: initializes internal clients, calls `pb_parser_init` and sets starting 
 References: header and `cognit/src/device_runtime_state_machine.c`
 
 ```c
-void dr_sm_offload_function(device_runtime_sm_t* pt_dr_sm, faas_t* pt_faas, void** pt_exec_response)
+e_status_code_t dr_sm_offload_function(device_runtime_sm_t* pt_dr_sm, faas_t* pt_faas, void** pt_exec_response)
 ```
-Parameters: `pt_dr_sm`, `pt_faas`, `pt_exec_response`
+Parameters: pt_dr_sm (device_runtime_sm_t*), pt_faas (faas_t*), pt_exec_response (void**) — output pointer to execution response
 
-Return: `void`
+Return: e_status_code_t — E_ST_CODE_SUCCESS on success, E_ST_CODE_ERROR on failure
 
-Effects: performs offload flow to ECF client (may block on network)
+Effects:
 
-References: header and `cognit/src/device_runtime_state_machine.c`
+If current_state == READY, triggers UPDATE_ECF_ADDRESS to refresh ECF address (transitions to GET_ECF_ADDRESS) and then handles transitions until it reaches READY.
+
+Offload flow: uploads function to DaaS (cfc_cli_upload_function_to_daas), then executes synchronously on ECF (ecf_cli_faas_exec_sync).
+
+Errors / Recovery:
+
+If execution fails, it re-authenticates (TOKEN_NOT_VALID_READY then TOKEN_UPDATED) and retries the offload once.
+
+Notes: This call can block on network calls (CFC/ECF).
+
+References: cognit/include/device_runtime_state_machine.h, cognit/src/device_runtime_state_machine.c
 
 ```c
 e_status_code_t dr_sm_update_requirements(device_runtime_sm_t* pt_dr_sm, scheduling_t t_reqs)
 ```
-Parameters: `pt_dr_sm`, `t_reqs`
+Parameters: pt_dr_sm (device_runtime_sm_t*), t_reqs (scheduling_t) — new requirements
 
-Return: `e_status_code_t` — `E_ST_CODE_SUCCESS`/`E_ST_CODE_ERROR`
+Return: e_status_code_t — E_ST_CODE_SUCCESS if requirements are unchanged or upload finishes; E_ST_CODE_ERROR on upload/auth failures
 
-References: header and implementation
+Effects:
+
+If requirements did NOT change, returns E_ST_CODE_SUCCESS immediately.
+
+If they changed: sets requirements_changed=true, stores t_reqs, and attempts to (re)upload them.
+
+If CFC is disconnected, triggers a re-auth transition depending on current_state:
+
+INIT -> TOKEN_NOT_VALID_READY
+
+GET_ECF_ADDRESS -> TOKEN_NOT_VALID_ADDRESS
+
+SEND_INIT_REQUEST -> TOKEN_NOT_VALID_REQUIREMENTS
+
+Depending on state, it may trigger:
+
+INIT -> SUCCESS_AUTH
+
+READY -> READY_UPDATE_REQUIREMENTS (resets up_req_counter)
+
+GET_ECF_ADDRESS -> ADDRESS_UPDATE_REQUIREMENTS
+
+SEND_INIT_REQUEST -> SEND_INIT_UPDATE_REQUIREMENTS
+
+Retries until requirements_uploaded==true. If attempts reach MAX_REQ_UPLOAD_ATTEMPTS, it zeroes stored requirements and transitions with LIMIT_REQUIREMENTS_UPLOAD (back to INIT).
+
+References: cognit/include/device_runtime_state_machine.h, cognit/src/device_runtime_state_machine.c
+
+```c
+e_status_code_t dr_state_machine_stop(device_runtime_sm_t* pt_dr_state_machine)
+
+```
+
+Parameters: pt_dr_state_machine (device_runtime_sm_t*)
+
+Return: int — 0 on success, -1 on error
+
+Effects: Deletes the application requirements on Cognit Frontend using cognit_frontend_cli_delete(&cfc, biscuit_token, app_req_id).
+
+Errors: Returns -1 if pt_dr_state_machine is NULL or if the delete call fails.
+
+References: cognit/include/device_runtime_state_machine.h, cognit/src/device_runtime_state_machine.c
 
 ---
 
